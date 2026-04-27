@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resumen de Pago - Pasarela Mercado Pago</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+        :root {
+            --primary: #fcbefc;
+            --primary-dark: #e8aee8;
+            --bg: #fdf0ff;
+            --text: #333;
+            --card-bg: #ffffff;
+            --shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .container:hover {
+            transform: translateY(-5px);
+        }
+
+        h1 {
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #eee;
+        }
+
+        .summary-item span:first-child {
+            font-weight: 600;
+            color: #666;
+        }
+
+        .total {
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-top: 1.5rem;
+            color: var(--text);
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 2rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 158, 227, 0.3);
+        }
+
+        button:hover {
+            background-color: var(--primary-dark);
+            box-shadow: 0 6px 20px rgba(0, 158, 227, 0.4);
+            transform: scale(1.02);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .loading {
+            display: none;
+            margin-top: 1rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <img src="logo.png" alt="Logo Interviniendo Con Fe" style="max-width: 150px; margin-bottom: 20px;">
+    <h1>Confirmar Pago</h1>
+    
+    <div id="summary">
+        <div class="summary-item">
+            <span>Concepto:</span>
+            <span id="title-display">Cargando...</span>
+        </div>
+        <div class="summary-item">
+            <span>Precio:</span>
+            <span id="price-display">$0</span>
+        </div>
+        <div class="summary-item">
+            <span>Cantidad:</span>
+            <span id="quantity-display">0</span>
+        </div>
+        <div class="total">
+            Total: <span id="total-display">$0</span>
+        </div>
+    </div>
+
+    <button id="pay-btn" onclick="initiatePayment()">Realizar Pago</button>
+    <div id="loading-txt" class="loading">Procesando con Mercado Pago...</div>
+</div>
+
+<script>
+    // Obtener parámetros de la URL
+    const params = new URLSearchParams(window.location.search);
+    const title = params.get('title') || 'Producto sin nombre';
+    const price = parseFloat(params.get('price')) || 0;
+    const quantity = parseInt(params.get('quantity')) || 1;
+    const total = price * quantity;
+
+    // Mostrar información
+    document.getElementById('title-display').innerText = title;
+    document.getElementById('price-display').innerText = `$${price.toLocaleString()}`;
+    document.getElementById('quantity-display').innerText = quantity;
+    document.getElementById('total-display').innerText = `$${total.toLocaleString()}`;
+
+    /**
+     * Llama al endpoint POST para crear la preferencia e iniciar Mercado Pago
+     */
+    async function initiatePayment() {
+        const btn = document.getElementById('pay-btn');
+        const loading = document.getElementById('loading-txt');
+        
+        btn.disabled = true;
+        btn.innerText = 'Cargando...';
+        loading.style.display = 'block';
+
+        try {
+            const response = await fetch('/create-preference', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ title, price, quantity })
+            });
+
+            const data = await response.json();
+
+            if (data.init_point) {
+                // Redirigir al checkout de Mercado Pago
+                window.location.href = data.init_point;
+            } else {
+                alert('Error al generar el check-out: ' + (data.error || 'Desconocido'));
+                resetBtn();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error de conexión con el servidor');
+            resetBtn();
+        }
+    }
+
+    function resetBtn() {
+        const btn = document.getElementById('pay-btn');
+        const loading = document.getElementById('loading-txt');
+        btn.disabled = false;
+        btn.innerText = 'Realizar Pago';
+        loading.style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
