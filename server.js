@@ -15,10 +15,15 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Configuración de Mercado Pago
-// IMPORTANTE: Asegúrate de configurar MP_ACCESS_TOKEN en tu archivo .env
 const client = new MercadoPagoConfig({
-    accessToken: process.env.MP_ACCESS_TOKEN || 'TEST-YOUR-TOKEN-HERE'
+    accessToken: process.env.MP_ACCESS_TOKEN
 });
+
+if (!process.env.MP_ACCESS_TOKEN) {
+    console.error('ERROR: No se encontró MP_ACCESS_TOKEN en el archivo .env');
+    process.exit(1);
+}
+
 
 // Middleware
 app.use(cors());
@@ -63,7 +68,13 @@ app.post('/create-preference', async (req, res) => {
 
         const preference = new Preference(client);
 
-        const baseUrl = process.env.BASE_URL || `http://localhost:${PORT}`;
+        const baseUrl = process.env.BASE_URL;
+        
+        if (!baseUrl && process.env.NODE_ENV === 'production') {
+            throw new Error('BASE_URL no está configurada en el entorno de producción');
+        }
+
+        const effectiveBaseUrl = baseUrl || `http://localhost:${PORT}`;
 
         const result = await preference.create({
             body: {
@@ -72,17 +83,19 @@ app.post('/create-preference', async (req, res) => {
                         title: title,
                         unit_price: Number(price),
                         quantity: Number(quantity),
-                        currency_id: 'COP' // Cambia según tu país (e.g., 'ARS', 'MXN', 'BRL')
+                        currency_id: 'COP'
                     }
                 ],
                 back_urls: {
-                    success: `${baseUrl}/payment-success?title=${encodeURIComponent(title)}`,
-                    failure: `${baseUrl}/payment-failure`,
-                    pending: `${baseUrl}/payment-pending`
+                    success: `${effectiveBaseUrl}/payment-success?title=${encodeURIComponent(title)}`,
+                    failure: `${effectiveBaseUrl}/payment-failure`,
+                    pending: `${effectiveBaseUrl}/payment-pending`
                 },
                 auto_return: 'approved',
+                notification_url: baseUrl ? `${baseUrl}/webhook` : undefined, // Solo si hay baseUrl
             }
         });
+
 
         console.log('Preferencia creada:', result.id);
 
@@ -134,9 +147,40 @@ app.get('/payment-failure', (req, res) => {
 });
 
 app.get('/payment-pending', (req, res) => {
-    // Redirigir a una página indicando que el pago está pendiente (ej. pago en efectivo)
     res.redirect('https://www.interviniendoconfe.com/pago-pendiente');
 });
+
+// ==========================================
+// NOTIFICACIONES IPN / WEBHOOKS
+// ==========================================
+
+/**
+ * @route POST /webhook
+ * @description Recibe notificaciones de Mercado Pago sobre cambios en los pagos.
+ */
+app.post('/webhook', async (req, res) => {
+    const { query } = req;
+    const topic = query.topic || query.type;
+
+    console.log(`Webhook recibido: ${topic}`);
+
+    try {
+        if (topic === 'payment') {
+            const paymentId = query.id || query['data.id'];
+            console.log(`Actualización de pago: ${paymentId}`);
+            // Aquí deberías consultar el estado del pago usando el SDK y actualizar tu base de datos.
+            // const payment = new Payment(client);
+            // const data = await payment.get({ id: paymentId });
+            // console.log('Estado del pago:', data.status);
+        }
+
+        res.sendStatus(200);
+    } catch (error) {
+        console.error('Error en webhook:', error);
+        res.sendStatus(500);
+    }
+});
+
 
 // Inicio del servidor
 app.listen(PORT, () => {
