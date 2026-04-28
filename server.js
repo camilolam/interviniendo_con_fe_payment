@@ -69,7 +69,7 @@ app.post('/create-preference', async (req, res) => {
         const preference = new Preference(client);
 
         const baseUrl = process.env.BASE_URL;
-        
+
         if (!baseUrl && process.env.NODE_ENV === 'production') {
             throw new Error('BASE_URL no está configurada en el entorno de producción');
         }
@@ -91,7 +91,7 @@ app.post('/create-preference', async (req, res) => {
                     failure: `${effectiveBaseUrl}/payment-failure`,
                     pending: `${effectiveBaseUrl}/payment-pending`
                 },
-                auto_return: 'approved',
+                auto_return: 'all',
                 notification_url: baseUrl ? `${baseUrl}/webhook` : undefined, // Solo si hay baseUrl
             }
         });
